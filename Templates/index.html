@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>DiabetesAI — Clinical Risk Assessment</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <meta name="viewport" content="width=device-width,initial-scale=1.0">
+    <style>
+        :root {
+            --red: #dc2626; --red-light: #ef4444; --red-dark: #b91c1c;
+            --bg: #080808; --surface: #0f0f0f; --surface2: #141414;
+            --border: rgba(255,255,255,0.07); --text: #e0e0e0;
+            --muted: #4a4a4a; --muted2: #2a2a2a;
+            --green: #22c55e; --yellow: #eab308;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; overflow-x: hidden; }
+
+        /* BACKGROUND */
+        .bg-grid {
+            position: fixed; inset: 0; z-index: 0;
+            background-image:
+                linear-gradient(rgba(220,38,38,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(220,38,38,0.03) 1px, transparent 1px);
+            background-size: 60px 60px;
+            animation: gridShift 30s linear infinite;
+        }
+        @keyframes gridShift { to { background-position: 60px 60px; } }
+        .bg-radial {
+            position: fixed; inset: 0; z-index: 0;
+            background: radial-gradient(ellipse 80% 60% at 20% 20%, rgba(220,38,38,0.04) 0%, transparent 60%),
+                        radial-gradient(ellipse 60% 50% at 80% 80%, rgba(220,38,38,0.03) 0%, transparent 60%);
+        }
+
+        /* NAV */
+        nav {
+            position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+            height: 56px; padding: 0 48px;
+            display: flex; align-items: center; justify-content: space-between;
+            background: rgba(8,8,8,0.9); backdrop-filter: blur(20px);
+            border-bottom: 1px solid var(--border);
+            animation: navIn 0.5s ease;
+        }
+        @keyframes navIn { from { transform: translateY(-100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .nav-brand { display: flex; align-items: center; gap: 12px; }
+        .nav-brand-mark {
+            width: 28px; height: 28px; border-radius: 6px;
+            background: linear-gradient(135deg, var(--red), var(--red-dark));
+            display: flex; align-items: center; justify-content: center;
+            box-shadow: 0 0 16px rgba(220,38,38,0.3);
+        }
+        .nav-brand-mark svg { width: 14px; height: 14px; fill: #fff; }
+        .nav-brand-name { font-size: 0.92rem; font-weight: 800; color: #fff; letter-spacing: -0.3px; }
+        .nav-brand-name span { color: var(--red); }
+        .nav-meta { display: flex; align-items: center; gap: 20px; }
+        .nav-status { display: flex; align-items: center; gap: 7px; font-size: 0.72rem; color: #3a7a5a; font-weight: 500; }
+        .nav-status-dot { width: 6px; height: 6px; background: var(--green); border-radius: 50%; box-shadow: 0 0 8px var(--green); animation: pulse 2s ease-in-out infinite; }
+        @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+        .nav-version { font-size: 0.68rem; color: var(--muted); padding: 3px 10px; border: 1px solid var(--border); border-radius: 4px; }
+
+        /* HERO */
+        .hero {
+            position: relative; z-index: 1;
+            padding: 96px 48px 40px; max-width: 860px; margin: 0 auto; text-align: center;
+            animation: heroIn 0.7s ease 0.1s both;
+        }
+        @keyframes heroIn { from { transform: translateY(24px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        .hero-eyebrow {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 5px 14px; border-radius: 4px;
+            background: rgba(220,38,38,0.08); border: 1px solid rgba(220,38,38,0.18);
+            font-size: 0.68rem; font-weight: 700; color: var(--red-light);
+            letter-spacing: 2px; text-transform: uppercase; margin-bottom: 22px;
+        }
+        .hero-eyebrow-dot { width: 5px; height: 5px; background: var(--red); border-radius: 50%; animation: pulse 1.5s ease-in-out infinite; }
+        .hero h1 {
+            font-size: 3.4rem; font-weight: 900; line-height: 1.04;
+            letter-spacing: -2.5px; color: #fff; margin-bottom: 16px;
+        }
+        .hero h1 em { color: var(--red); font-style: normal; }
+        .hero-sub {
+            font-size: 0.95rem; color: var(--muted); line-height: 1.75;
+            max-width: 440px; margin: 0 auto 36px; font-weight: 400;
+        }
+        .hero-divider { width: 100%; height: 1px; background: var(--border); margin-bottom: 28px; }
+        .hero-stats { display: flex; justify-content: center; gap: 56px; }
+        .hs { text-align: center; }
+        .hs-val { font-size: 1.6rem; font-weight: 800; color: #fff; letter-spacing: -1px; }
+        .hs-val sup { font-size: 0.9rem; color: var(--red); font-weight: 700; }
+        .hs-lbl { font-size: 0.68rem; color: var(--muted); margin-top: 3px; text-transform: uppercase; letter-spacing: 0.8px; }
+
+        /* LAYOUT */
+        .layout {
+            position: relative; z-index: 1;
+            display: grid; grid-template-columns: 1fr 320px;
+            gap: 20px; max-width: 1080px; margin: 36px auto 64px; padding: 0 32px;
+            animation: heroIn 0.7s ease 0.25s both;
+        }
+
+        /* FORM CARD */
+        .card {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 12px; overflow: hidden;
+            box-shadow: 0 24px 48px rgba(0,0,0,0.4), 0 0 0 1px rgba(220,38,38,0.05);
+        }
+        .card-header {
+            padding: 20px 28px; border-bottom: 1px solid var(--border);
+            display: flex; align-items: center; justify-content: space-between;
+        }
+        .card-title { font-size: 0.88rem; font-weight: 700; color: #fff; }
+        .card-sub { font-size: 0.72rem; color: var(--muted); margin-top: 2px; }
+        .card-body { padding: 28px; }
+
+        /* SECTION LABEL */
+        .sec-label {
+            font-size: 0.65rem; font-weight: 700; color: var(--muted);
+            text-transform: uppercase; letter-spacing: 1.5px;
+            display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+        }
+        .sec-label::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+        /* FORM GRID */
+        .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+        .ig { display: flex; flex-direction: column; gap: 6px; }
+        .ig.full { grid-column: 1 / -1; }
+        .ig label {
+            font-size: 0.67rem; font-weight: 600; color: var(--muted);
+            text-transform: uppercase; letter-spacing: 0.8px;
+            display: flex; justify-content: space-between;
+        }
+        .ig label .hint { font-size: 0.62rem; color: var(--muted2); font-weight: 400; text-transform: none; letter-spacing: 0; }
+        .iw { position: relative; }
+        .field-indicator {
+            position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+            border-radius: 3px 0 0 3px; background: var(--muted2);
+            transition: background 0.3s;
+        }
+        .unit-label {
+            position: absolute; right: 12px; top: 50%; transform: translateY(-50%);
+            font-size: 0.67rem; color: var(--muted2); pointer-events: none; font-weight: 500;
+        }
+        .field {
+            width: 100%; background: var(--surface2); border: 1px solid #1c1c1c;
+            border-radius: 8px; padding: 11px 48px 11px 14px;
+            font-size: 0.88rem; color: var(--text); font-family: 'Inter', sans-serif;
+            font-weight: 500; outline: none; transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
+            -moz-appearance: textfield;
+        }
+        .field::-webkit-outer-spin-button, .field::-webkit-inner-spin-button { -webkit-appearance: none; }
+        .field::placeholder { color: #1e1e1e; font-weight: 400; }
+        .field:hover { border-color: #242424; }
+        .field:focus { border-color: var(--red); background: #121212; box-shadow: 0 0 0 3px rgba(220,38,38,0.08); color: #fff; }
+        .field.state-ok { border-color: rgba(34,197,94,0.3); }
+        .field.state-ok + .field-indicator { background: var(--green); }
+        .field.state-warn { border-color: rgba(234,179,8,0.3); }
+        .field.state-warn + .field-indicator { background: var(--yellow); }
+        .field.state-bad { border-color: rgba(220,38,38,0.35); }
+        .field.state-bad + .field-indicator { background: var(--red); }
+
+        /* BMI HINT */
+        .bmi-hint {
+            margin-top: 6px; padding: 8px 12px;
+            background: rgba(255,255,255,0.02); border: 1px solid var(--border);
+            border-radius: 6px; font-size: 0.72rem; color: var(--muted);
+            display: none;
+        }
+        .bmi-hint.show { display: block; animation: heroIn 0.3s ease; }
+        .bmi-cat {
+            display: inline-block; margin-left: 6px; padding: 1px 7px;
+            border-radius: 3px; font-size: 0.65rem; font-weight: 700;
+        }
+        .bmi-cat.normal { background: rgba(34,197,94,0.12); color: var(--green); }
+        .bmi-cat.overweight { background: rgba(234,179,8,0.12); color: var(--yellow); }
+        .bmi-cat.obese { background: rgba(220,38,38,0.12); color: var(--red-light); }
+        .bmi-cat.under { background: rgba(139,92,246,0.12); color: #a78bfa; }
+
+        /* SUBMIT */
+        .submit-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: end; }
+        .btn {
+            width: 100%; padding: 13px 20px;
+            background: linear-gradient(135deg, var(--red), var(--red-dark));
+            color: #fff; font-size: 0.82rem; font-weight: 700;
+            letter-spacing: 1.2px; text-transform: uppercase;
+            border: none; border-radius: 8px; cursor: pointer;
+            font-family: 'Inter', sans-serif; position: relative; overflow: hidden;
+            display: flex; align-items: center; justify-content: center; gap: 10px;
+            transition: all 0.25s;
+        }
+        .btn-shimmer {
+            position: absolute; top: 0; left: -120%; width: 60%; height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.07), transparent);
+            transition: left 0.5s;
+        }
+        .btn:hover .btn-shimmer { left: 160%; }
+        .btn:hover { background: linear-gradient(135deg, var(--red-light), var(--red)); box-shadow: 0 8px 24px rgba(220,38,38,0.35); transform: translateY(-1px); }
+        .btn:active { transform: translateY(0); }
+        .btn .spinner { width: 15px; height: 15px; border: 2px solid rgba(255,255,255,0.25); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; display: none; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .btn.loading .btn-text { display: none; }
+        .btn.loading .spinner { display: block; }
+
+        /* SIDEBAR */
+        .sidebar { display: flex; flex-direction: column; gap: 16px; }
+        .side-card {
+            background: var(--surface); border: 1px solid var(--border);
+            border-radius: 12px; overflow: hidden;
+            animation: heroIn 0.6s ease both;
+        }
+        .side-card:nth-child(1) { animation-delay: 0.3s; }
+        .side-card:nth-child(2) { animation-delay: 0.4s; }
+        .side-card:nth-child(3) { animation-delay: 0.5s; }
+        .sc-head {
+            padding: 14px 18px; border-bottom: 1px solid var(--border);
+            font-size: 0.65rem; font-weight: 700; color: var(--muted);
+            text-transform: uppercase; letter-spacing: 1.5px;
+        }
+        .sc-body { padding: 18px; }
+
+        /* RISK METER */
+        .meter-val { font-size: 2.8rem; font-weight: 900; color: #fff; letter-spacing: -2px; line-height: 1; margin-bottom: 4px; }
+        .meter-val sub { font-size: 1rem; color: var(--muted); font-weight: 400; }
+        .meter-desc { font-size: 0.72rem; color: var(--muted); margin-bottom: 14px; }
+        .meter-track { background: #181818; border-radius: 100px; height: 8px; overflow: hidden; margin-bottom: 6px; }
+        .meter-fill { height: 100%; border-radius: 100px; width: 0%; transition: width 0.5s ease, background 0.4s ease; }
+        .meter-scale { display: flex; justify-content: space-between; font-size: 0.6rem; color: var(--muted2); }
+
+        /* RANGES TABLE */
+        .range-row {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 9px 0; border-bottom: 1px solid rgba(255,255,255,0.03);
+        }
+        .range-row:last-child { border-bottom: none; }
+        .range-name { font-size: 0.73rem; color: #777; }
+        .range-val { font-size: 0.68rem; color: var(--muted2); font-weight: 500; }
+
+        /* BMI CALC */
+        .calc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+        .calc-field {
+            background: var(--surface2); border: 1px solid #1c1c1c;
+            border-radius: 7px; padding: 9px 12px; font-size: 0.82rem;
+            color: var(--text); font-family: 'Inter', sans-serif; outline: none;
+            width: 100%; transition: border-color 0.2s; -moz-appearance: textfield;
+        }
+        .calc-field::-webkit-outer-spin-button, .calc-field::-webkit-inner-spin-button { -webkit-appearance: none; }
+        .calc-field::placeholder { color: #1e1e1e; }
+        .calc-field:focus { border-color: var(--red); }
+        .calc-result {
+            background: rgba(220,38,38,0.06); border: 1px solid rgba(220,38,38,0.15);
+            border-radius: 7px; padding: 10px 14px; font-size: 0.8rem;
+            color: var(--red-light); font-weight: 600; text-align: center; min-height: 38px;
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        footer {
+            position: relative; z-index: 1;
+            text-align: center; padding: 0 20px 32px;
+            font-size: 0.68rem; color: #1e1e1e;
+        }
+
+        @media (max-width: 860px) {
+            .layout { grid-template-columns: 1fr; padding: 0 20px; }
+            .sidebar { display: grid; grid-template-columns: 1fr 1fr; }
+            .hero { padding-left: 24px; padding-right: 24px; }
+            .hero h1 { font-size: 2.4rem; }
+            nav { padding: 0 24px; }
+        }
+        @media (max-width: 560px) {
+            .hero h1 { font-size: 1.9rem; letter-spacing: -1.5px; }
+            .hero-stats { gap: 28px; }
+            .sidebar { grid-template-columns: 1fr; }
+            .submit-row { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="bg-grid"></div>
+<div class="bg-radial"></div>
+
+<!-- NAV -->
+<nav>
+    <div class="nav-brand">
+        <div class="nav-brand-mark">
+            <svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14H9V8h2v8zm4 0h-2V8h2v8z"/>
+            </svg>
+        </div>
+        <span class="nav-brand-name">Diabetes<span>AI</span></span>
+    </div>
+    <div class="nav-meta">
+        <div class="nav-status"><div class="nav-status-dot"></div>Model Active</div>
+        <div class="nav-version">v1.0</div>
+    </div>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+    <div class="hero-eyebrow"><div class="hero-eyebrow-dot"></div>AI-Powered Clinical Tool</div>
+    <h1>Assess Your<br><em>Diabetes Risk</em></h1>
+    <p class="hero-sub">Enter 7 clinical values. Our machine learning model — trained on 768 real patient records — returns a risk prediction with full factor analysis.</p>
+    <div class="hero-divider"></div>
+    <div class="hero-stats">
+        <div class="hs"><div class="hs-val">768<sup>+</sup></div><div class="hs-lbl">Patient Records</div></div>
+        <div class="hs"><div class="hs-val">76<sup>.6%</sup></div><div class="hs-lbl">Accuracy</div></div>
+        <div class="hs"><div class="hs-val">6</div><div class="hs-lbl">Models Tested</div></div>
+        <div class="hs"><div class="hs-val">&lt;1<sup>s</sup></div><div class="hs-lbl">Prediction</div></div>
+    </div>
+</div>
+
+<!-- LAYOUT -->
+<div class="layout">
+
+    <!-- FORM -->
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <div class="card-title">Clinical Assessment Form</div>
+                <div class="card-sub">Indicators turn green when values are in the normal range</div>
+            </div>
+            <div class="nav-status" style="font-size:0.7rem;"><div class="nav-status-dot"></div>Ready</div>
+        </div>
+        <div class="card-body">
+            <form action="/result" method="POST" id="predForm">
+
+                <div class="sec-label">Blood Markers</div>
+                <div class="form-grid">
+                    <div class="ig">
+                        <label>Glucose <span class="hint">Normal: 70 – 100</span></label>
+                        <div class="iw">
+                            <input type="number" name="Glucose" class="field" id="f-glucose" placeholder="120" required oninput="validate(this,70,100)">
+                            <div class="field-indicator"></div>
+                            <span class="unit-label">mg/dL</span>
+                        </div>
+                    </div>
+                    <div class="ig">
+                        <label>Insulin <span class="hint">Normal: 16 – 166</span></label>
+                        <div class="iw">
+                            <input type="number" name="Insulin" class="field" id="f-insulin" placeholder="100" required oninput="validate(this,16,166)">
+                            <div class="field-indicator"></div>
+                            <span class="unit-label">μU/ml</span>
+                        </div>
+                    </div>
+                    <div class="ig">
+                        <label>Blood Pressure <span class="hint">Normal: 60 – 80</span></label>
+                        <div class="iw">
+                            <input type="number" name="BloodPressure" class="field" id="f-bp" placeholder="72" required oninput="validate(this,60,80)">
+                            <div class="field-indicator"></div>
+                            <span class="unit-label">mm Hg</span>
+                        </div>
+                    </div>
+                    <div class="ig">
+                        <label>Skin Thickness <span class="hint">Normal: 10 – 40</span></label>
+                        <div class="iw">
+                            <input type="number" name="SkinThickness" class="field" id="f-skin" placeholder="25" required oninput="validate(this,10,40)">
+                            <div class="field-indicator"></div>
+                            <span class="unit-label">mm</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sec-label">Body Metrics</div>
+                <div class="form-grid">
+                    <div class="ig">
+                        <label>BMI <span class="hint">Normal: 18.5 – 24.9</span></label>
+                        <div class="iw">
+                            <input type="number" step="0.1" name="BMI" class="field" id="f-bmi" placeholder="28.5" required oninput="validate(this,18.5,24.9);bmiHint()">
+                            <div class="field-indicator"></div>
+                            <span class="unit-label">kg/m²</span>
+                        </div>
+                        <div class="bmi-hint" id="bmiHintBox"></div>
+                    </div>
+                    <div class="ig">
+                        <label>Age <span class="hint">Elevated risk: 45+</span></label>
+                        <div class="iw">
+                            <input type="number" name="Age" class="field" id="f-age" placeholder="35" required oninput="validate(this,21,44)">
+                            <div class="field-indicator"></div>
+                            <span class="unit-label">yrs</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="sec-label">Genetic Risk</div>
+                <div class="ig full" style="margin-bottom:24px;">
+                    <label>Diabetes Pedigree Function <span class="hint">Family history score — low risk below 0.5</span></label>
+                    <div class="iw">
+                        <input type="number" step="0.001" name="DiabetesPedigreeFunction" class="field" id="f-dpf" placeholder="0.450" required oninput="validate(this,0.001,0.5)">
+                        <div class="field-indicator"></div>
+                    </div>
+                </div>
+
+                <div class="submit-row">
+                    <div class="ig" style="justify-content:flex-end;">
+                        <label style="font-size:0.62rem;">Model: Logistic Regression &nbsp;·&nbsp; Dataset: Pima Indians (NIDDK)</label>
+                        <div style="font-size:0.68rem;color:#222;margin-top:4px;">Not a medical diagnosis — for educational use only</div>
+                    </div>
+                    <button class="btn" type="submit" id="submitBtn">
+                        <div class="btn-shimmer"></div>
+                        <span class="btn-text">Run Prediction</span>
+                        <div class="spinner"></div>
+                    </button>
+                </div>
+
+            </form>
+        </div>
+    </div>
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+
+        <div class="side-card">
+            <div class="sc-head">Live Risk Preview</div>
+            <div class="sc-body">
+                <div class="meter-val" id="meterVal">—<sub>%</sub></div>
+                <div class="meter-desc" id="meterDesc">Enter values to preview estimated risk</div>
+                <div class="meter-track"><div class="meter-fill" id="meterFill"></div></div>
+                <div class="meter-scale"><span>Low</span><span>Moderate</span><span>High</span></div>
+            </div>
+        </div>
+
+        <div class="side-card">
+            <div class="sc-head">Normal Reference Ranges</div>
+            <div class="sc-body" style="padding:12px 18px;">
+                <div class="range-row"><span class="range-name">Glucose</span><span class="range-val">70 – 100 mg/dL</span></div>
+                <div class="range-row"><span class="range-name">Insulin</span><span class="range-val">16 – 166 μU/ml</span></div>
+                <div class="range-row"><span class="range-name">Blood Pressure</span><span class="range-val">60 – 80 mm Hg</span></div>
+                <div class="range-row"><span class="range-name">BMI</span><span class="range-val">18.5 – 24.9</span></div>
+                <div class="range-row"><span class="range-name">Skin Thickness</span><span class="range-val">10 – 40 mm</span></div>
+                <div class="range-row"><span class="range-name">Pedigree Function</span><span class="range-val">&lt; 0.5 low risk</span></div>
+                <div class="range-row"><span class="range-name">Age</span><span class="range-val">&lt; 45 low risk</span></div>
+            </div>
+        </div>
+
+        <div class="side-card">
+            <div class="sc-head">BMI Calculator</div>
+            <div class="sc-body">
+                <div class="calc-grid">
+                    <input type="number" class="calc-field" id="calcW" placeholder="Weight (kg)" oninput="calcBMI()">
+                    <input type="number" class="calc-field" id="calcH" placeholder="Height (cm)" oninput="calcBMI()">
+                </div>
+                <div class="calc-result" id="calcResult">Enter weight and height</div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<footer>DiabetesAI &nbsp;&mdash;&nbsp; ML-Powered Risk Assessment &nbsp;&mdash;&nbsp; Not a medical diagnosis</footer>
+
+<script>
+    function validate(el, lo, hi) {
+        const v = parseFloat(el.value);
+        el.classList.remove('state-ok','state-warn','state-bad');
+        if (!el.value || isNaN(v)) return;
+        if (v >= lo && v <= hi) el.classList.add('state-ok');
+        else if (v < lo * 0.75 || v > hi * 1.5) el.classList.add('state-bad');
+        else el.classList.add('state-warn');
+        updateMeter();
+    }
+
+    function bmiHint() {
+        const b = parseFloat(document.getElementById('f-bmi').value);
+        const box = document.getElementById('bmiHintBox');
+        if (!b || isNaN(b)) { box.classList.remove('show'); return; }
+        let cat, cls;
+        if (b < 18.5) { cat = 'Underweight'; cls = 'under'; }
+        else if (b < 25) { cat = 'Normal weight'; cls = 'normal'; }
+        else if (b < 30) { cat = 'Overweight'; cls = 'overweight'; }
+        else { cat = 'Obese'; cls = 'obese'; }
+        box.innerHTML = 'BMI ' + b.toFixed(1) + ' &mdash; <span class="bmi-cat ' + cls + '">' + cat + '</span>';
+        box.classList.add('show');
+    }
+
+    function updateMeter() {
+        const g   = parseFloat(document.getElementById('f-glucose').value) || 0;
+        const bmi = parseFloat(document.getElementById('f-bmi').value) || 0;
+        const bp  = parseFloat(document.getElementById('f-bp').value) || 0;
+        const age = parseFloat(document.getElementById('f-age').value) || 0;
+        const dpf = parseFloat(document.getElementById('f-dpf').value) || 0;
+        const ins = parseFloat(document.getElementById('f-insulin').value) || 0;
+        if (!g && !bmi) return;
+        let s = 0;
+        if (g > 140) s += 34; else if (g > 100) s += 18; else if (g > 0) s += 3;
+        if (bmi > 30) s += 24; else if (bmi > 25) s += 12; else if (bmi > 0) s += 2;
+        if (bp > 90) s += 10; else if (bp > 80) s += 5;
+        if (age > 50) s += 12; else if (age > 40) s += 6;
+        if (dpf > 0.8) s += 12; else if (dpf > 0.5) s += 6;
+        if (ins > 200) s += 8; else if (ins > 166) s += 4;
+        s = Math.min(s, 97);
+        const fill = document.getElementById('meterFill');
+        const val  = document.getElementById('meterVal');
+        const desc = document.getElementById('meterDesc');
+        fill.style.width = s + '%';
+        if (s < 30) { fill.style.background = 'linear-gradient(90deg,#16a34a,#22c55e)'; desc.textContent = 'Low estimated risk'; }
+        else if (s < 60) { fill.style.background = 'linear-gradient(90deg,#ca8a04,#eab308)'; desc.textContent = 'Moderate estimated risk'; }
+        else { fill.style.background = 'linear-gradient(90deg,#b91c1c,#ef4444)'; desc.textContent = 'High estimated risk — consult a doctor'; }
+        val.innerHTML = s + '<sub>%</sub>';
+    }
+
+    function calcBMI() {
+        const w = parseFloat(document.getElementById('calcW').value);
+        const h = parseFloat(document.getElementById('calcH').value) / 100;
+        const res = document.getElementById('calcResult');
+        if (!w || !h || isNaN(w) || isNaN(h)) { res.textContent = 'Enter weight and height'; return; }
+        const bmi = (w / (h * h)).toFixed(1);
+        const cat = bmi < 18.5 ? 'Underweight' : bmi < 25 ? 'Normal' : bmi < 30 ? 'Overweight' : 'Obese';
+        res.textContent = 'BMI ' + bmi + ' — ' + cat;
+        const bf = document.getElementById('f-bmi');
+        bf.value = bmi;
+        validate(bf, 18.5, 24.9);
+        bmiHint();
+    }
+
+    document.getElementById('predForm').addEventListener('submit', function() {
+        const b = document.getElementById('submitBtn');
+        b.classList.add('loading');
+        b.disabled = true;
+    });
+</script>
+</body>
+</html>
